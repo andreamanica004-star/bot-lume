@@ -1,91 +1,78 @@
-LUMÈ — REVISIONE DEL BOT TELEGRAM (6 dicembre 2026)
+LUMÈ — APP PRIVATA CON CALENDARIO UNICO
 
-STATO
-Copia locale separata del repository andreamanica004-star/bot-lume.
-Branch: codex/sicurezza-prenotazioni. Nessun push, deploy o intervento sui dati reali.
-Il gestionale locale in outputs/gestionale-lume resta separato; nessun database è stato unito.
-Non usare due archivi indipendenti come fonti della disponibilità senza riconciliazione.
+AVVIO
+Render mantiene il comando python bot_lume.py per compatibilità con il servizio esistente.
+Quel file avvia l’app web. Non avvia Telegram, non legge messaggi e non risponde ai clienti.
+Installabile come PWA su telefono e computer; non richiede pubblicazione negli app store.
+L’icona può essere installata dal browser, ma i dati richiedono la password del titolare.
+Non è una distribuzione riservata di un file APK/IPA: è un’app web con accesso protetto.
 
-PROBLEMI CONFERMATI NELL’ORIGINALE
-- Tre credenziali hardcoded nel repository pubblico; considerate esposte.
-- Nessuna verifica dell’identità Telegram del titolare.
-- create_booking non verifica disponibilità e può tentare fino a tre creazioni.
-  Un timeout dopo una scrittura riuscita può quindi generare doppioni.
-- Il fallback può scartare nome ospite, importi e altri campi senza segnalarlo.
-- Le camere possono essere indovinate per sottostringa e gli errori di lettura
-  possono diventare cinque camere apparentemente libere.
-- Il prompt forza l’anno 2026.
-- NESSUN collegamento reale ai calendari OTA è presente.
-- Il controllo disponibilità già usa correttamente l’intervallo di notti [arrivo, partenza).
+UNICO ARCHIVIO
+Base Airtable gestionale b&b, tabelle LUME_CAMERE e LUME_PRENOTAZIONI.
+Cinque camere logiche: balcone-1, balcone-2, finestra-1, finestra-2, tripla-1.
+La corrispondenza con i vecchi numeri porta resta da verificare; non è stata inventata.
+Calendario e assistente usano lo stesso servizio CalendarStore e gli stessi record Airtable.
+SQLite viene creato soltanto in una cartella temporanea, per calcolare e validare i conflitti;
+non è una seconda copia operativa e non conserva prenotazioni dopo la richiesta.
+Le vecchie otto tabelle e le automazioni sono conservate, senza collegarle al nuovo archivio.
+Il vecchio Google Calendar non alimenta il calendario unico: evita i rientri dei blocchi
+Not available come soggiorni reali. Un’eventuale vista Google futura dovrà essere unidirezionale.
 
-CORREZIONI PREPARATE
-- Chiavi solo da variabili d’ambiente; .env ignorato da Git.
-- Lista esplicita di ID Telegram autorizzati, solo chat private.
-- Gemini estrae dati JSON: non dispone di strumenti che scrivono nel database.
-- Bozza leggibile, scadenza 10 minuti, conferma manuale /conferma_portali.
-- Scritture disattivate per impostazione iniziale (ENABLE_BOOKING_WRITES=false).
-- La conferma significa che il titolare ha verificato e adeguato i portali manualmente.
-  Il bot non effettua né attesta questo controllo.
-- Date/importi/camera validati; niente abbinamenti arbitrari per tipologia.
-- Nome ospite obbligatorio e nessun fallback che elimini campi.
-- Controllo Airtable ripetuto subito prima della creazione.
-- Riferimento Telegram conservato nelle NOTE per riconoscere una richiesta ripetuta.
-- Un solo tentativo di POST. Se l’esito è incerto, blocco delle ulteriori scritture
-  nel processo. Verificare Airtable prima del riavvio: il blocco non è persistente.
-- Nessun dettaglio di eccezioni/token inviato a Telegram o scritto nei log applicativi.
-- Server HTTP avviato soltanto eseguendo il programma, non all’importazione.
+SICUREZZA
+Chiavi solo nelle variabili protette Render, mai nel browser, nel manifest o nel codice.
+Password verificata tramite hash PBKDF2 con sale e 310.000 iterazioni; sessione 12 ore,
+cookie HttpOnly/SameSite Strict/Secure su HTTPS; CSRF, controllo Host/Origin e limite tentativi.
+Nessun dato degli ospiti, messaggio, token o risposta API viene memorizzato nel service worker.
+Nessuna disponibilità operativa offline: il calendario viene nascosto quando manca la rete.
+Le sessioni e le bozze non sopravvivono ai riavvii: richiedono nuovo accesso/nuova bozza.
+Accesso MVP con una password condivisa dalle sole persone autorizzate; non ci sono ancora
+utenti nominativi o livelli di accesso per familiari/collaboratori.
+La chiave Airtable pubblicata nel vecchio codice è stata rigenerata dal titolare.
+Le altre vecchie chiavi esposte (Telegram e Gemini) non sono usate dalla nuova app.
+Devono essere revocate nei rispettivi account: il cambio del codice non le revoca.
 
-LIMITI CHE RESTANO
-Non è un channel manager e non garantisce assenza di overbooking sui portali.
-La disponibilità consultata è soltanto quella registrata in Airtable.
-Airtable non offre qui una transazione tra verifica e inserimento: il blocco protegge
-un solo processo del bot, non modifiche contemporanee manuali o da altre app.
-Una richiesta ripetuta con un nuovo ID non è lo stesso riferimento Telegram;
-la sovrapposizione blocca la medesima camera, ma non dimostra l’unicità di un soggiorno
-su un’altra camera. Occorre una futura riconciliazione per canale/ID prenotazione.
-Non cancelliamo automaticamente soggiorni Airtable: lo schema degli stati va verificato.
-La capienza specifica delle singole camere va configurata prima del deploy operativo;
-per ora si accettano 1–2 ospiti. Le richieste per tre ospiti vengono fermate
-finché non è verificato e configurato l’abbinamento della camera tripla.
-Il testo NLP deve contenere i dati: non è implementato un dialogo persistente a più turni.
-La conferma è in memoria e si perde al riavvio (serve creare una nuova bozza).
+PRENOTAZIONI
+Intervalli a notti: arrivo incluso e partenza esclusa. Capienze 2/2/2/2/3.
+Riferimenti stabili e controllo duplicati; verifica delle sovrapposizioni subito prima del salvataggio.
+Un solo tentativo dopo il POST: un esito incerto blocca ulteriori scritture nel processo.
+Modifiche e cancellazioni richiedono la revisione corrente; lo storico resta conservato.
+Il lock protegge un solo processo Render. Airtable non offre qui vincoli transazionali globali:
+non avviare altre istanze e non scrivere contemporaneamente attraverso script o altre app.
+Per garanzie transazionali fra più istanze/server occorre un database SQL condiviso.
+Le modifiche dirette nelle tabelle possono bypassare le regole del gestionale.
+Totale ospite, già pagato e accredito previsto rimangono distinti; dati mancanti non diventano zero.
+La conferma manuale sui portali è obbligatoria nell’interfaccia prima di un nuovo soggiorno.
 
-PRIMA DI PUBBLICARE
-1. Rendere privato il repository è utile, ma NON revoca le chiavi già pubbliche.
-2. Revocare e rigenerare token Telegram (BotFather), Airtable e Gemini nei rispettivi
-   account. Non riutilizzare i valori presenti nella cronologia Git.
-   Non inserirli in chat e non copiarli nei file del progetto.
-3. Inserire le NUOVE chiavi in Render Environment insieme a AIRTABLE_BASE_ID e
-   TELEGRAM_OWNER_IDS (ID numerico del titolare verificato, mai il primo utente che scrive).
-4. Verificare lo schema Airtable: CAMERE contiene cinque record e NOME STANZA univoco;
-   PRENOTAZIONI contiene STANZA (collegamento a CAMERE), CHECK-IN, CHECK-OUT, NOTE,
-   PREZZO TOTALE, ACCONTO VERSATO, NUMERO OSPITI e un campo testo per il nome ospite.
-   Se ID PRENOTAZIONE è una formula, indicare un VERO campo testo in AIRTABLE_GUEST_FIELD.
-   Non cambiare schema o creare record di prova nel database reale senza un collaudo separato.
-5. Collaudare con base di prova e credenziali limitate alla base necessaria.
-6. Su Render: Python 3.12, build pip install -r requirements.txt,
-   start python bot_lume.py, singola istanza. Endpoint /healthz.
-   Un bot con lo stesso token non va avviato contemporaneamente anche sul Mac.
-7. Solo dopo schema e collaudo, attivare ENABLE_BOOKING_WRITES=true.
-8. Promuovere il branch soltanto dopo questi passaggi: main attiva l’auto-deploy.
+ASSISTENTE
+Usa Gemini soltanto se è configurata una nuova chiave GEMINI_KEY.
+Il modello estrae dati JSON: non dispone di strumenti che scrivono direttamente.
+Disponibilità calcolate dal servizio; prenotazioni preparate come bozze, con conferma esplicita.
+La disponibilità viene ricontrollata alla conferma. Nessuna risposta automatica agli ospiti.
+Le richieste inviate all’assistente vengono trasmesse all’API Gemini configurata dal titolare.
+Se la chiave manca, calendario e moduli restano disponibili; l’assistente spiega che non è attivo.
 
-HOSTING
-Il mini-server HTTP soddisfa il requisito di porta, non impedisce lo spin-down.
-Render Free può addormentarsi dopo 15 minuti senza traffico in entrata.
-Il polling verso Telegram è traffico in uscita e non equivale a una richiesta HTTP in entrata.
-Un ping non è una garanzia di servizio e non sostituisce un host affidabile.
-Non è stato configurato un monitor esterno né acquistato un piano.
-Per il futuro valutare webhook Telegram HTTPS (con controllo secret_token), database
-transazionale unico e servizio adatto all’uso continuativo. Non migrare ora solo per moda.
+CONNETTIVITÀ E LIMITI
+Booking, Expedia e Airbnb NON sono sincronizzati automaticamente.
+Il calendario contiene solo i record migrati/verificati e quelli successivamente registrati nell’app.
+Non è una prova che le altre date siano libere sui portali; nessuna scrittura OTA è implementata.
+La migrazione iniziale include 10 blocchi privati, una prenotazione Expedia attiva e una cancellata.
+Le prenotazioni future Booking restano da riconciliare: non sono state inventate né importate
+le 50 righe Airbnb Not available, 49 delle quali hanno arrivo uguale alla partenza.
+Render Free può addormentarsi e richiedere un’attesa alla riapertura; non è un servizio garantito 24/7.
+Il nuovo servizio HTTP viene risvegliato aprendo l’app: non c’è un bot in polling da mantenere vivo.
+Le quote Airtable/Gemini/Render dipendono dai rispettivi piani. Nessun piano a pagamento acquistato.
 
-DIREZIONE PROPOSTA
-Riutilizzare Telegram come interfaccia del titolare; tenere separata l’AI dalle regole.
-Scegliere una sola fonte principale delle prenotazioni dopo aver riconciliato Airtable
-con i dati del gestionale locale e dei portali. Nessuna migrazione automatica eseguita.
-La futura versione SaaS richiederà tenant separati, autorizzazioni per struttura,
-audit, backup, code transazionali e connettività OTA autorizzata.
+VARIABILI
+LUME_WEB_AUTH: JSON con salt e hash, non password in chiaro.
+PUBLIC_BASE_URL: origine HTTPS esatta.
+AIRTABLE_TOKEN: token nuovo con data.records:read e data.records:write sulla sola base necessaria.
+AIRTABLE_BASE_ID, AIRTABLE_ROOMS_TABLE, AIRTABLE_BOOKINGS_TABLE: riferimenti delle tabelle pulite.
+ENABLE_BOOKING_WRITES: false durante la preparazione, true solo dopo collaudo.
+GEMINI_KEY facoltativa; GEMINI_MODEL iniziale gemini-3.6-flash.
+PORT è assegnata da Render. Python verificato: 3.12.13.
 
-VERIFICA LOCALE
+COLLAUDO
 python -m unittest discover -s tests -v
-Le prove usano record e risposte simulate, senza consumare API o scrivere su Airtable.
-Non provano che Render, Telegram, Gemini e lo schema Airtable reali siano operativi.
+Le prove automatiche usano record e risposte simulate, senza scritture di prova sui dati reali.
+Il collaudo live verifica la lettura delle cinque camere e dei blocchi migrati con la chiave nuova.
+Prima di un futuro prodotto SaaS servono utenti, tenant separati, audit e database transazionale.
