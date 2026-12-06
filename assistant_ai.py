@@ -41,7 +41,8 @@ def answer(app,payload,session,parser=None):
     free=[r for r in state['rooms'] if not any(x['room_id']==r['id'] for x in state['reservations'])]
     if data['action']=='availability':
         names=', '.join(r['name'] for r in free) or 'nessuna camera libera nei dati registrati'
-        return {'reply':f'Dal {start} al {end}, nel calendario unico risultano: {names}. Booking, Expedia e Airbnb non sono sincronizzati: verifica anche i portali.'}
+        note='I feed Airbnb leggono i blocchi; verifica comunque i portali. Booking ed Expedia non sono sincronizzati.' if app.store.bridge else 'Booking, Expedia e Airbnb non sono sincronizzati: verifica anche i portali.'
+        return {'reply':f'Dal {start} al {end}, nel calendario unico risultano: {names}. {note}'}
     raw=data.get('stanza')
     matches=[r for r in state['rooms'] if isinstance(raw,str) and raw.strip().casefold() in (r['id'].casefold(),r['name'].casefold())]
     if len(matches)!=1:return {'reply':'Indica una camera precisa: balcone-1, balcone-2, finestra-1, finestra-2 oppure tripla-1.'}

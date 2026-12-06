@@ -63,6 +63,15 @@ class HTTPTests(unittest.TestCase):
     def test_invalid_password_rate_limited(self):
         for _ in range(10):self.request('/api/login',{'password':'wrong'})
         status,_,_=self.request('/api/login',{'password':'wrong'});self.assertEqual(status,429)
+    def test_calendar_feed_requires_private_capability(self):
+        fixture=fixtures.CalendarTests('test_exact_five_rooms');fixture.setUp()
+        self.app.store=fixture.store;self.app.calendar_token='x'*48
+        fixture.store.save_direct(fixture.payload)
+        status,_,_=self.request('/calendar/wrong/lume.ics');self.assertEqual(status,404)
+        status,_,_=self.request('/api/calendar-link');self.assertEqual(status,401)
+        status,h,body=self.request('/calendar/'+'x'*48+'/lume.ics')
+        self.assertEqual(status,200);self.assertIn('text/calendar',h['Content-Type'])
+        self.assertNotIn(b'Ospite test',body);self.assertIn(b'VALUE=DATE:20270115',body)
 
 class AITests(unittest.TestCase):
     def setUp(self):
