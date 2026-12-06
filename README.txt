@@ -76,3 +76,28 @@ python -m unittest discover -s tests -v
 Le prove automatiche usano record e risposte simulate, senza scritture di prova sui dati reali.
 Il collaudo live verifica la lettura delle cinque camere e dei blocchi migrati con la chiave nuova.
 Prima di un futuro prodotto SaaS servono utenti, tenant separati, audit e database transazionale.
+
+AGGIORNAMENTO CALENDAR / AIRTABLE — 6 DICEMBRE
+Airtable resta l'archivio unico. LUME_AIRBNB_FEEDS contiene i cinque link ufficiali
+recuperati dai calendari Google originali (account andreamanica004@gmail.com).
+Le vecchie tabelle sincronizzate erano ferme a settembre: non vengono usate per vendere.
+Il server legge direttamente le stesse sorgenti Airbnb e riconcilia soltanto i blocchi nuovi
+nell'archivio canonico. Nessun nome, importo, pagamento o numero ospiti viene inventato.
+I riferimenti includono annuncio e hash dell'UID: una rilettura non duplica i record.
+I blocchi già coperti dalla stessa camera nell'archivio non vengono reimportati.
+La lettura avviene quando si consulta app/calendario, con cache di cinque minuti;
+Render Free non offre polling continuo a servizio inattivo. Nessuna nuova spesa.
+Una rimozione dal feed conserva il blocco da verificare. Se cambiano le date si conserva
+l'intervallo prudenziale unito, fino al controllo umano. CANCELLED esplicito annulla
+soltanto il record della stessa sorgente. Errori non diventano disponibilità libera.
+Un salvataggio incerto ferma le successive scritture, come per i soggiorni diretti.
+
+Google Calendar si sottoscrive al feed riservato /calendar/<chiave>/lume.ics.
+Il link compare solo dopo login, nella pagina Connessioni; la chiave è in Render.
+Il feed mostra esclusivamente camera e notti occupate, senza ospiti, importi o contatti.
+È una vista in lettura: le modifiche si fanno dall'app/Airtable, non da Google Calendar.
+Google decide quando aggiornare le sottoscrizioni. Non riconnettere questa vista come
+sorgente Airbnb/Airtable: si evita ogni ciclo. I feed dei portali restano ingressi distinti.
+Gli annunci Airbnb restano sospesi come richiesto; non vengono ripubblicati.
+Questo schema non legge né aggiorna automaticamente Booking o Expedia: controllo manuale.
+GEMINI_MODEL configurato su Render: gemini-3.5-flash-lite, dopo timeout della versione iniziale.

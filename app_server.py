@@ -19,7 +19,7 @@ from calendar_engine import Conflict
 BASE=Path(__file__).resolve().parent
 
 class App:
-    def __init__(self,auth,base_url,store=None,gemini_key=None,gemini_model='gemini-3.6-flash'):
+    def __init__(self,auth,base_url,store=None,gemini_key=None,gemini_model='gemini-3.5-flash-lite',calendar_token=None):
         self.auth=json.loads(auth)
         if set(self.auth)!= {'salt','hash'} or len(bytes.fromhex(self.auth['salt']))<16 or len(bytes.fromhex(self.auth['hash']))!=32:
             raise ValueError('Configurazione accesso non valida.')
@@ -31,6 +31,9 @@ class App:
         self.origin=u.scheme+'://'+u.netloc; self.host=u.netloc; self.secure=u.scheme=='https'
         self.store=store; self.gemini_key=gemini_key; self.gemini_model=gemini_model
         self.sessions={};self.attempts=[];self.lock=threading.Lock()
+        if calendar_token and (len(calendar_token)<40 or not all(c.isalnum() or c in '-_' for c in calendar_token)):
+            raise ValueError('Configurazione calendario non valida.')
+        self.calendar_token=calendar_token
 
     def password(self,password):
         if not isinstance(password,str) or len(password)>300:return False
@@ -81,6 +84,15 @@ def handler_for(app):
         def do_GET(self):
             if not self.allowed():return
             p=urlparse(self.path);q=parse_qs(p.query)
+            if p.path.startswith('/calendar/'):
+                parts=p.path.split('/')
+                if len(parts)!=4 or not app.calendar_token or not hmac.compare_digest(parts[2],app.calendar_token) or parts[3]!='lume.ics':
+                    self.reply(404,{'error':'Calendario non trovato.'});return
+                try:
+                    from calendar_bridge import calendar_bytes
+                    self.reply(200,raw=calendar_bytes(self.archive()),content_type='text/calendar; charset=utf-8')
+                except Exception:self.reply(503,{'error':'Calendario non verificabile. Conservare i dati precedenti.'})
+                return
             if p.path=='/healthz':self.reply(200,{'status':'ok','archive_configured':app.store is not None});return
             if p.path=='/api/session':
                 s=self.session();self.reply(200,{'authenticated':bool(s),'csrf':s['csrf'] if s else None});return
@@ -93,6 +105,9 @@ def handler_for(app):
                     if p.path=='/api/state':
                         result=self.archive().state(start,end);result.update(mode='real',today=today.isoformat());self.reply(200,result)
                     elif p.path=='/api/simulation':self.reply(200,self.archive().simulation(start,end))
+                    elif p.path=='/api/calendar-link':
+                        self.reply(200,{'url':app.origin+'/calendar/'+app.calendar_token+'/lume.ics' if app.calendar_token else None,
+                                        'note':'Vista dei blocchi, senza nomi ospiti o importi. Il link è riservato. Google decide quando aggiornare la sottoscrizione.'})
                     else:self.reply(404,{'error':'Pagina non trovata.'})
                 except ArchiveUnavailable as e:self.reply(503,{'error':str(e)})
                 except (ValueError,TypeError) as e:self.reply(400,{'error':str(e)})
@@ -154,8 +169,12 @@ def main():
         store=CalendarStore(api.table(base,os.environ.get('AIRTABLE_ROOMS_TABLE','tbldU3YhaAguHRY51')),
                             api.table(base,os.environ.get('AIRTABLE_BOOKINGS_TABLE','tbla6Fh8bw598Wo6V')),
                             writes=os.environ.get('ENABLE_BOOKING_WRITES','false').lower()=='true')
+        feeds=os.environ.get('LUME_AIRBNB_FEEDS','')
+        if feeds:
+            from calendar_bridge import CalendarBridge
+            store.bridge=CalendarBridge(store,json.loads(feeds))
     app=App(auth,os.environ.get('PUBLIC_BASE_URL','https://bot-lume-1.onrender.com'),store,
-            os.environ.get('GEMINI_KEY'),os.environ.get('GEMINI_MODEL','gemini-3.6-flash'))
+            os.environ.get('GEMINI_KEY'),os.environ.get('GEMINI_MODEL','gemini-3.5-flash-lite'),os.environ.get('LUME_CALENDAR_TOKEN'))
     server=ThreadingHTTPServer(('0.0.0.0',port),handler_for(app));server.daemon_threads=True
     print('Lumè app privata pronta. Nessuna connessione Telegram o scrittura OTA.',flush=True)
     server.serve_forever()

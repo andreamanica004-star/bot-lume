@@ -18,9 +18,12 @@ class CalendarStore:
         self.writes = writes
         self.lock = threading.RLock()
         self.uncertain = False
+        self.bridge = None
 
     @contextmanager
     def snapshot(self):
+        if self.bridge is not None and not self.bridge.active:
+            self.bridge.refresh()
         try:
             raw_rooms = self.rooms_table.all()
             raw_rows = self.bookings_table.all()
@@ -86,11 +89,19 @@ class CalendarStore:
         with self.lock, self.snapshot() as (model,rooms,sources):
             result=model.state(start,end)
         result['warning']='Calendario unico Lumè. Booking, Expedia e Airbnb non sono sincronizzati: verifica i portali prima di confermare. Nessun aggiornamento automatico ai portali.'
+        if self.bridge:
+            result['connections']=[x for x in result['connections'] if x['channel']!='airbnb']+[self.bridge.status()]
+            result['warning']='Archivio unico Airtable. I feed Airbnb aggiornano i blocchi alla lettura; Google Calendar è una vista. Booking ed Expedia vanno verificati e adeguati manualmente.'
+            if self.bridge.error:result['warning']+=' '+self.bridge.error
+            if self.bridge.review:result['warning']+=' Ci sono modifiche o rimozioni Airbnb da verificare: i blocchi restano conservati.'
         result['storage']='airtable'
-        result['writes_enabled']=self.writes and not self.uncertain
+        result['writes_enabled']=self.writes and not self.uncertain and not (self.bridge and self.bridge.error)
         return result
 
     def _allowed(self):
+        if self.bridge:
+            self.bridge.refresh()
+            if self.bridge.error:raise ArchiveUnavailable(self.bridge.error)
         if not self.writes: raise ValueError('Inserimenti disattivati durante la preparazione del calendario unico.')
         if self.uncertain: raise ArchiveUnavailable('Un salvataggio ha esito incerto: verifica Airtable prima di altri inserimenti.')
 
